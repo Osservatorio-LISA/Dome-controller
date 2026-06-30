@@ -1,6 +1,5 @@
 # Dome-controller
 <img width="2041" height="861" alt="Foto_osservatorio_LISA - Copia" src="https://github.com/user-attachments/assets/72327525-7919-475a-a0f9-2258d6aace5a" />
-![Uploading REST_API.svg…]()
 
 This repository continues the project initiated by Emanuele Castagno ([**castagnoemanuele**](https://github.com/castagnoemanuele)) for the LISA Astronomical Observatory.
 

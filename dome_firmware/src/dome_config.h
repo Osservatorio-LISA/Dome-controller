@@ -234,9 +234,11 @@ struct Button {
 	const uint8_t PIN; 		// pin of the micro controller connected to the button
 	volatile bool pressed; 	//actual status of the button
 	volatile bool isr_enabled;
+	volatile uint32_t time_since_last_press;
 	const char*   message;  //message that gets displayed on the oled screen 
 	//constructor
 	Button(uint8_t btn_pin , const char* btn_message) : PIN( btn_pin ), message(btn_message){
+		time_since_last_press = 0;
 		pressed = false;
 		isr_enabled = true;
 	};

@@ -6,16 +6,23 @@
 
 void IRAM_ATTR bttClickISR(void* arg){
 	Button* btn = static_cast<Button*>(arg);
+
 	if(!btn->isr_enabled) return;
-		btn->isr_enabled = false;
+
+	btn->time_since_last_press = millis();
+	btn->isr_enabled = false;
 	btn->pressed = fast_digitalRead(btn->PIN);
+
 	motor.manual_control = true;
 }
 
 void IRAM_ATTR limitSwitchISR(void* arg){
 	Button* btn = static_cast<Button*>(arg);
+
 	if(!btn->isr_enabled) return;
-		btn->isr_enabled = false;
+
+	btn->time_since_last_press = millis();
+	btn->isr_enabled = false;
 	btn->pressed = !fast_digitalRead(btn->PIN);
 }
 
@@ -57,12 +64,18 @@ void all_buttons_init(){
 	Serial.println("Buttons initialized");
 }
 
-void buttons_enable_all_buttons_isrs(){
-	bttReset.isr_enabled = true;
-	bttClockwise.isr_enabled = true;
-	bttCounterClockwise.isr_enabled = true;
-	bttExternalReset.isr_enabled = true;
-	limitSwitch.isr_enabled = true;
+void inline activate_isr(Button* button){
+	if(button->isr_enabled == false && millis() - button->time_since_last_press > 20)
+		button->isr_enabled = true;
 }
+
+void buttons_enable_all_buttons_isrs(){
+	activate_isr(&bttReset);
+	activate_isr(&bttClockwise);
+	activate_isr(&bttCounterClockwise);
+	activate_isr(&bttExternalReset);
+	activate_isr(&limitSwitch);
+}
+
 
 #endif //_BUTTONS_CPP_

@@ -135,7 +135,9 @@ void loop(){
   H_bridge_handle_diagnostic_operations();
 
   /*updating display*/
+  #ifdef USE_OLED_DISPLAY
   display.updateDisplay();
+  #endif // USE_OLED_DISPLAY
 }
 /*================================================================== HELPING FUNCTIONS =========================================================================*/
 

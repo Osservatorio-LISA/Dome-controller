@@ -12,18 +12,35 @@ DomeDisplayOled::DomeDisplayOled() : secondRow(0), rowCounter(0), display(SCREEN
 
 void DomeDisplayOled::initDisplay(){
   ////////////////////////OLED INITIALIZATION////////////////////////////
+  /*
+  Serial.println("Checking I2C lines status...");
+  if (digitalRead(SDA_PIN) == LOW || digitalRead(SCL_PIN) == LOW) {
+    Serial.println(F("[ ERROR ] I2C bus is stuck LOW! Check hardware/pullups. Skipping OLED."));
+    return;
+  }
+  */
   Serial.println("Initializing display...");
   if(!Wire.begin(SDA_PIN, SCL_PIN)){
     Serial.println("Error in Wire initialisation");
     return;
-  } 
+  }
 
   // SSD1306_SWITCHCAPVCC = generate display voltage from 3.3V internally
   if(!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) 
   {
     Serial.println(F("SSD1306 allocation failed")); 
+    return;
   } 
+  /*
+  // display.begin returns true even if display is not present
+  Wire.beginTransmission(SCREEN_ADDRESS);
+  byte error = Wire.endTransmission();
 
+  if (error != 0) {
+    Serial.println(F("[ WARNING ] Oled display not responding"));
+    return;
+  }
+  */
   // Show initial display buffer contents on the screen --
   // the library initializes this with an Adafruit splash screen.
   display.display();
@@ -82,7 +99,6 @@ void DomeDisplayOled::displayMessage( String message ) {
     secondRow = false;
   }
   
-  display.display();
 }
 
 
@@ -101,7 +117,6 @@ void DomeDisplayOled::displayMessage( String message ) {
     display.drawBitmap(0,0, status ? wifi_connected : wifi_disconnected, 7, 7, WHITE);
     display.print(" ser:");
     display.println(serverIP.c_str());
-    display.display();
  }
 
 /// @brief Updates the second row of the display with the current position of the telescope and the target position
@@ -117,7 +132,6 @@ void DomeDisplayOled::printPositionStatus(int position){
   display.print(position);
   display.drawCircle(46, 8, 1, BLACK); //symbol for degrees
   display.setCursor(60, 8);
-
 }
 
 void DomeDisplayOled::updateDisplay(uint16_t update_period_ms ){
@@ -128,6 +142,7 @@ void DomeDisplayOled::updateDisplay(uint16_t update_period_ms ){
     #endif
     printPositionStatus(encoder.currentPosition);
     last_update = millis();
+    display.display();
   }
 }
     

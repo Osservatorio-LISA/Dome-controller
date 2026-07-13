@@ -5,10 +5,8 @@
 */
 #ifndef _CONFIG_H_
 #define _CONFIG_H_
-
 #undef USE_BUTTONS
 #define USE_BUTTONS
-
 #undef  USE_OLED_DISPLAY
 #define USE_OLED_DISPLAY
 
@@ -432,7 +430,7 @@ public:
     void displayMessage(String message);
     void printWifiStatus(int wifi_Status, String serverIP = "None");
     void printPositionStatus(int position);
-	void updateDisplay(uint16_t update_period_ms = 1000);
+	void updateDisplay(uint16_t update_period_ms = 500);
 
 private:
     Adafruit_SSD1306 display;

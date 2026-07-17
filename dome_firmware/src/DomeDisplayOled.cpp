@@ -112,7 +112,7 @@ void DomeDisplayOled::displayMessage( String message ) {
     #ifdef USE_WIFI
     bool status = (wifi_Status == WL_CONNECTED) ? true : false;
     #else
-    String status = false;
+    bool status = false;
     #endif
     display.drawBitmap(0,0, status ? wifi_connected : wifi_disconnected, 7, 7, WHITE);
     display.print(" ser:");

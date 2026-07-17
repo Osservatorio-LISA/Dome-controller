@@ -5,13 +5,35 @@
 */
 #ifndef _CONFIG_H_
 #define _CONFIG_H_
+
 #undef USE_BUTTONS
 #define USE_BUTTONS
+
 #undef  USE_OLED_DISPLAY
 #define USE_OLED_DISPLAY
 
 #undef USE_WIFI
 #define USE_WIFI
+
+/** ------------------------ BUGS AND TODOS -----------------------------------
+ *  BUGS:
+ *  The firmware works fine in simulation upon uploading it to the hardware some problems acurred:
+ *   - User exposed buttons are connected directly to H-bridge skipping the ESP32 or comes with too low voltage,
+ * 	   can be verified by the absent of prints when moving dome manually. Maybe check hardware pinout, I copied
+ * 	   Castagno's one but maybe he changed something after latest commit.
+ *   - When counting full rotation it will exit the loop as if limit_switch was pressed even though it didn't
+ * 	   this bug does not appear in homing operation
+ *   - Oled display seems to stop working after some uploads but i didn't change Oled display code that much
+ *     from previous code and I most importantly did't change Init operations
+ *   
+ * 	TODOS:
+ * 	 - it would be nice to be able to stop homing or countin operation if someone 
+ * 	   presses any buttons, this should be easy to add just brake loop if manual_control is true
+ * 	   but since I am unable to test it I will not add this feature.
+ *   - Count again full_count_rotation
+ * 
+ */
+
 
 ////////////////////////////////// DEFINES ///////////////////////////////////////////////////
 /**
@@ -20,7 +42,7 @@
  * - Minor is used for all changes that don't introduce backword API incompatibility.
  * - patch is used for bug fixing or minor changes
  */
-#define FIRMWARE_VERSION "4.0.0"
+#define FIRMWARE_VERSION "4.1.0"
 
 /* max error allowed in position calculations expressed in ticks, should be >= 0*/
 #define ENCODER_ACCURACY 1
@@ -35,6 +57,7 @@
 #define TWO_SECONDS_MS  2000
 #define FOUR_SECONDS_MS 4000
 #define THIRTY_SECONDS_MS 30000
+#define TWO_MINUTES_MS  120000
 #define FIVE_MINUTES_MS 300000
 
 #define US_TO_MS 1000 		//converts micro seconds into milliseconds, use with us();
@@ -230,6 +253,8 @@ void http_heartbeat_GET();
 #include <Wire.h>
 #include <WString.h>
 
+#define BUTTON_DEBOUNCE_TIME_MS 50 
+
 struct Button {
 	const uint8_t PIN; 		// pin of the micro controller connected to the button
 	volatile bool pressed; 	//actual status of the button
@@ -286,18 +311,10 @@ void buttons_enable_all_buttons_isrs();
 #define ENCODER_NO_FULL_ROTATION		 -3
 #define ENCODER_NO_TARGET_POSITION 		 -999
 
-/** here is the fun part:
- * you need to know that I (Alessandro) continued Emanuele's code.
- * We talk about this full count rotation a bit and he said that doing
- * two variables (in ticks and in degrees) would be best since the value was
- * uncertain. I trusted him.
- * Then, out of curiosity, I counted a full rotation and it turned out to be
- * 360 ticks so there is a bit of wasted variables and evaluation on the 
- * wrong assumption that full count rotation in ticks and in degrees are be
- * two different numbers.
- * so sorry.
-*/
-#define ENCODER_MEASURED_FULL_COUNT_ROTATION 360 
+#define ENCODER_MEASURED_FULL_COUNT_ROTATION 451 
+
+#define ENCODER_PCNT_FILTER_MS 50
+
 
 struct Encoder {
 
@@ -309,7 +326,6 @@ struct Encoder {
 	int32_t currentPosition;  ///current position in ticks
 	int32_t currentDegrees;   ///current position in degrees
 	int32_t fullRotation;     ///number of encoder rotation corresponding to a full rotation of the dome
-	Direction direction;
 
 	int16_t prev_target_ticks;
 	int16_t prev_angle_ticks;
@@ -319,7 +335,7 @@ struct Encoder {
 
 	portMUX_TYPE mutex;	      //mutex for safe read of data
 
-	Encoder(uint8_t sect1_pin, uint8_t sect2_pin , uint8_t sect3_pin ) : direction(UNKNOWN) {
+	Encoder(uint8_t sect1_pin, uint8_t sect2_pin , uint8_t sect3_pin ){
 		currentPosition = currentDegrees = fullRotation = ENCODER_NO_DATA;
 		targetDegrees = targetPosition = ENCODER_NO_TARGET_POSITION;
 		prev_target_ticks = prev_angle_ticks = ENCODER_NO_TARGET_POSITION;
@@ -379,7 +395,7 @@ struct H_Bridge{
 	bool spinning;
 	unsigned long last_move_time;
 	Direction direction;
-	bool manual_control;
+	volatile bool manual_control;
 
 	H_Bridge( uint8_t S1Pin, uint8_t S2Pin ) : S1_pin(S1Pin), S2_pin(S2Pin) , direction(UNKNOWN){
 		last_move_time = 0;
@@ -395,6 +411,8 @@ void H_bridge_move(Direction dir);
 void H_bridge_stop();
 
 bool H_bridge_home_calibration();
+
+Direction H_bridge_hw_direction();
 
 bool H_bridge_handle_automatic_control();
 void H_bridge_handle_diagnostic_operations();

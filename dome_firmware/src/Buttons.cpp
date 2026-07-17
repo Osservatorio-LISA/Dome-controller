@@ -7,7 +7,7 @@
 void IRAM_ATTR bttClickISR(void* arg){
 	Button* btn = static_cast<Button*>(arg);
 
-	if(!btn->isr_enabled) return;
+	if(btn->isr_enabled == false) return;
 
 	btn->time_since_last_press = millis();
 	btn->isr_enabled = false;
@@ -19,7 +19,7 @@ void IRAM_ATTR bttClickISR(void* arg){
 void IRAM_ATTR limitSwitchISR(void* arg){
 	Button* btn = static_cast<Button*>(arg);
 
-	if(!btn->isr_enabled) return;
+	if(btn->isr_enabled == false) return;
 
 	btn->time_since_last_press = millis();
 	btn->isr_enabled = false;
@@ -65,8 +65,8 @@ void all_buttons_init(){
 }
 
 void inline activate_isr(Button* button){
-	if(button->isr_enabled == false && millis() - button->time_since_last_press > 20)
-		button->isr_enabled = true;
+	if(button->isr_enabled == false && millis() - button->time_since_last_press > BUTTON_DEBOUNCE_TIME_MS)
+	button->isr_enabled = true;
 }
 
 void buttons_enable_all_buttons_isrs(){
@@ -74,7 +74,7 @@ void buttons_enable_all_buttons_isrs(){
 	activate_isr(&bttClockwise);
 	activate_isr(&bttCounterClockwise);
 	activate_isr(&bttExternalReset);
-	activate_isr(&limitSwitch);
+	limitSwitch.isr_enabled = true; //limit switch has debounce hardware
 }
 
 

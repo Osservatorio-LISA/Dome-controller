@@ -16,6 +16,7 @@ void Encoder_init(){
 
     ///DEBUG:
     encoder.currentPosition = 0;
+    encoder.fullRotation = ENCODER_MEASURED_FULL_COUNT_ROTATION;
     ///
 
     if(encoder.fullRotation == ENCODER_NO_FULL_ROTATION || encoder.fullRotation == ENCODER_FAILED_GET_DATA){
@@ -63,8 +64,8 @@ void Encoder_config_HW_counter(pcnt_unit_t unit, uint8_t gpio){
     pcnt_unit_config(&pcnt_config);
 
     //adding a anti-glitch filter 
-    /* we are ignoring pulses for 1000 clock cycles @ 80Mz -> 12.5 us */
-    pcnt_set_filter_value(unit, 1000);
+    /* we are ignoring pulses for ENCODER_PCNT_FILTER_MS */
+    pcnt_set_filter_value(unit, pdMS_TO_TICKS(ENCODER_PCNT_FILTER_MS));
     pcnt_filter_enable(unit);
 
     pcnt_counter_clear(unit);
@@ -92,14 +93,24 @@ void Encoder_clear_all_HW_counters(){
 bool Encoder_evaluate_and_update_current_position(){
 
     int16_t delta_ticks = Encoder_get_abs_HW_counters();
+    static Direction last_direction = motor.direction;
 
     if(delta_ticks == 0) return false; //there was no movement
 
-    int32_t new_position = encoder.currentPosition + delta_ticks * static_cast<int8_t>(encoder.direction);
-    encoder.direction = motor.direction;
+    int32_t new_position = encoder.currentPosition + delta_ticks * static_cast<int8_t>(last_direction);
+
+    if(motor.direction == Direction::UNKNOWN){
+        /**
+        * i don't know why but using top most buttons will not set interrupts so 
+        * the only thing we can try is to get direction from pins.
+        */
+        motor.direction = H_bridge_hw_direction();
+    }
+    last_direction = motor.direction;
+
     ///DEBUG:
     Serial.print("current_position: ");Serial.println(encoder.currentPosition);
-    Serial.print("encoder direction: ");Serial.println(encoder.direction);
+    Serial.print("motor_direction: "); Serial.println(motor.direction);
     Serial.print("delta_ticks:  "); Serial.println(delta_ticks);
     Serial.print("new_position: "); Serial.println(new_position);
     ///
@@ -112,12 +123,13 @@ bool Encoder_evaluate_and_update_current_position(){
      */
     if(new_position > encoder.fullRotation + ERROR_MARGIN){
         Serial.println("error, out of bounds");
-        motor.manual_control = false;
+        H_bridge_stop();
         #ifdef USE_WIFI
             tcp_send_error_message("out of bounds: position in tks is more than full ticks rotation", Tcp_error_codes::POSITION_OUT_OF_BOUNDS_TCP_ERROR_CODE );
         #endif //USE_WIFI
-        H_bridge_home_calibration();
-        new_position = 0;
+        #ifdef USE_OLED_DISPLAY
+            display.displayMessage("OUT OF BOUNDS");
+        #endif//USE_OLED_DISPLAY
     } 
     else if(new_position < 0){
         new_position += encoder.fullRotation + 1;
@@ -292,21 +304,24 @@ int32_t Encoder_countTicksFullRotation() {
     Encoder_clear_all_HW_counters();
     /** start rotation of dome until limitswitch is pressed */
     Serial.println("Starting rotation to count fullRot.");
-    H_bridge_move(CW);
+    H_bridge_move(CCW);
     
+    limitSwitch.pressed = false;
     unsigned long start = millis();
     //delay(1000); //DEBUG
 
     while (true){
-        if(millis() - start > FIVE_MINUTES_MS){
+        if(millis() - start > TWO_MINUTES_MS){
             Serial.println("FullRotation Timeout");
             ticks = -1;
             break;
         }
-        if (limitSwitch.pressed || !digitalRead(limitSwitch.PIN)) { 
-            if(millis() - start > THIRTY_SECONDS_MS){ //minimum delay to avoid false positive
+        if (millis() - start > THIRTY_SECONDS_MS) { //minimum delay to avoid false positive
+            if(limitSwitch.pressed || !fast_digitalRead(limitSwitch.PIN)){
+                limitSwitch.pressed = false;
                 break;
             }
+        }  else {
             limitSwitch.pressed = false;
         }
 #ifdef USE_WIFI
@@ -316,9 +331,10 @@ int32_t Encoder_countTicksFullRotation() {
 			lastHandle = millis();
 		}
 #endif //USE_WIFI
-        yield(); //avoid watchdog
+        delay(10); //avoid watchdog
     }
 
+    Serial.println("DONE");
     #ifdef USE_OLED_DISPLAY
     display.displayMessage("DONE!");
     #endif

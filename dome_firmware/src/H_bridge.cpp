@@ -21,7 +21,7 @@ void H_bridge_move(Direction dir){
 		digitalWrite(LED_BUILTIN,  HIGH);
 		portENTER_CRITICAL(&encoder.mutex);
 		motor.spinning = true;
-		motor.direction = CCW;
+		motor.direction = Direction::CCW;
 		portEXIT_CRITICAL(&encoder.mutex);
 		break;
 
@@ -31,7 +31,7 @@ void H_bridge_move(Direction dir){
 		digitalWrite(LED_BUILTIN,  HIGH);
 		portENTER_CRITICAL(&encoder.mutex);
 		motor.spinning = true;
-		motor.direction = CW;
+		motor.direction = Direction::CW;
 		portEXIT_CRITICAL(&encoder.mutex);
 		break;
 	
@@ -133,8 +133,6 @@ bool H_bridge_home_calibration(){
 
 bool H_bridge_handle_automatic_control(){
 
-	Encoder_update();
-
 	if(encoder.targetPosition == ENCODER_NO_TARGET_POSITION) return false;
 
 	if(abs(encoder.currentPosition - encoder.targetPosition) <= ENCODER_ACCURACY){
@@ -186,7 +184,8 @@ void H_bridge_handle_manual_control(){
 #endif //USE_OLED_DISPLAY
 
 	if (CW || CCW) {
-        H_bridge_move(CW ? Direction::CW : Direction::CCW);
+		motor.direction = CW ? Direction::CW : Direction::CCW;
+        H_bridge_move(motor.direction);
     } else {
         H_bridge_stop();
         motor.manual_control = false; 
@@ -194,10 +193,17 @@ void H_bridge_handle_manual_control(){
 		print_once = true;
 #endif
     }
-	encoder.direction = motor.direction;
-	Encoder_update();
 }
 #endif //USE_BUTTONS
+
+Direction H_bridge_hw_direction(){
+	bool S1_CCW = fast_digitalRead(motor.S1_pin);
+	bool S2_CW  = fast_digitalRead(motor.S2_pin);
+
+	Direction current_direction = S1_CCW ? Direction::CCW : S2_CW ? Direction::CW : Direction::UNKNOWN;
+
+	return current_direction;
+}
 
 
 #endif //_H_BRIDGE_CPP_

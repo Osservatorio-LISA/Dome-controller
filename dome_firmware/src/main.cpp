@@ -121,6 +121,9 @@ void loop(){
   Handle_pending_crash();
   buttons_enable_all_buttons_isrs();
 
+  /*update encoder*/
+  Encoder_update();
+
   /* movement */
   H_bridge_handle_automatic_control();
   H_bridge_handle_manual_control();
